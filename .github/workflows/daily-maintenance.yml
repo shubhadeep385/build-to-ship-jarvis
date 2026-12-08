@@ -1,0 +1,49 @@
+name: Daily Repository Maintenance
+
+on:
+  schedule:
+    - cron: "37 3 * * *" # 09:07 IST
+  workflow_dispatch:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: daily-maintenance-${{ github.repository }}
+  cancel-in-progress: true
+
+jobs:
+  maintenance:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+      - name: Check whitespace errors
+        run: git diff --check
+      - name: Check repository documentation
+        shell: bash
+        run: |
+          if [[ -f README.md ]]; then
+            echo "README.md found"
+          else
+            echo "::warning::README.md is missing"
+          fi
+      - name: Detect project files
+        shell: bash
+        run: |
+          found=0
+          for file in package.json requirements.txt pyproject.toml Cargo.toml go.mod; do
+            if [[ -f "$file" ]]; then
+              echo "Detected: $file"
+              found=1
+            fi
+          done
+          if [[ "$found" -eq 0 ]]; then
+            echo "No common project manifest detected; generic checks completed."
+          fi
+      - name: Maintenance summary
+        run: |
+          echo "Repository: $GITHUB_REPOSITORY"
+          echo "Branch: $GITHUB_REF_NAME"
+          echo "Daily maintenance checks completed."
